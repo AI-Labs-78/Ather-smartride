@@ -1,0 +1,6 @@
+session_date,start_time,location,charger_type,start_soc,end_soc,energy_kwh,duration_min,peak_temp_c
+2026-12-02,21:10,Ather Duo Home (Demo),AC Slow,22,82,1.86,148,30.8
+2026-12-04,18:45,Ather Grid Indiranagar (Demo),DC Fast,16,80,1.94,56,36.4
+2026-12-06,22:00,Ather Duo Home (Demo),AC Slow,30,90,1.85,146,29.9
+2026-12-07,14:15,Ather Grid Whitefield (Demo),DC Fast,14,78,1.95,57,37.8
+2026-12-09,21:30,Ather Duo Home (Demo),AC Slow,25,85,1.87,149,30.4

@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header, demo_badge, kpi_card, chart_card %}
+
+{% block content %}
+{% set an = bundle.anomalies %}
+{% set reminders = bundle.reminders %}
+{% set records = bundle.service_records %}
+{% set timeline = bundle.timeline %}
+
+{{ page_header(
+  'Service & Anomaly Intelligence · Phase 5',
+  'Predictive Maintenance',
+  'Historical service log management, statistical anomaly detection (energy, temperature, charging, diagnostics), proactive reminders, activity timeline, and AI monthly maintenance reports for ' ~ profile.model_name ~ '.'
+) }}
+
+<section class="battery-honesty-strip" role="note">
+  <strong>Safety & Diagnostic Notice:</strong>
+  {{ bundle.disclaimer }}
+</section>
+
+<!-- KPI Row -->
+<section class="kpi-grid">
+  {{ kpi_card(
+    title='Overall Subsystem Index',
+    value=kpis.avg_score,
+    unit='/100',
+    subtitle='Weighted across ' ~ (items|length) ~ ' watch subsystems',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    tone='teal',
+    badge_text='DEMO EST.'
+  ) }}
+  {{ kpi_card(
+    title='Upcoming Reminders',
+    value=kpis.reminders_count,
+    unit='',
+    subtitle=kpis.soon_count ~ ' open subsystem alert(s)',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    tone='amber' if kpis.reminders_count > 0 else 'teal',
+    value_id='openAlertCount',
+    badge_text='ACTIONABLE'
+  ) }}
+  {{ kpi_card(
+    title='Statistical Anomalies',
+    value=kpis.anomaly_count,
+    unit='',
+    subtitle='Patterns only — NOT confirmed faults',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+    tone='amber' if kpis.anomaly_count > 0 else 'cyan',
+    badge_text='ML / STATS',
+    value_id='kpiAnomalyCount'
+  ) }}
+  {{ kpi_card(
+    title='Logged Service Records',
+    value=kpis.service_records_count,
+    unit='',
+    subtitle='Demo + manual entries in SQLite',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    tone='cyan',
+    badge_text='HISTORY',
+    value_id='kpiServiceCount'
+  ) }}
+</section>
+
+<!-- Reminders + Potential Anomalies -->
+<section class="grid-two-wide">
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Upcoming Reminders & Inspection Suggestions</h2>
+        <p class="card-subtitle">Grounded in logged service dates, odometer delta, and statistical flags</p>
+      </div>
+      {{ demo_badge('GUIDANCE') }}
+    </header>
+    <div id="remindersList" class="reminder-list">
+      {% if reminders %}
+        {% for rem in reminders %}
+          <article class="reminder-item reminder-{{ rem.priority }}">
+            <div class="reminder-top">
+              <span class="badge badge-{{ 'danger' if rem.priority == 'high' else ('amber' if rem.priority == 'medium' else 'teal') }}">{{ rem.priority }}</span>
+              <span class="mono muted">{{ rem.due_label }}</span>
+            </div>
+            <h3>{{ rem.title }}</h3>
+            <p>{{ rem.why_inspect }}</p>
+            <div class="reminder-meta">
+              <span class="muted">{{ rem.source }}</span>
+              {% if rem.safety_related %}
+                <span class="badge badge-danger">Authorised Inspection Suggested</span>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No upcoming reminders at this time.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Potential Statistical Anomalies</h2>
+        <p class="card-subtitle">Strictly separated from confirmed mechanical or diagnostic faults</p>
+      </div>
+      <span class="badge badge-amber">{{ an.count }} Flagged</span>
+    </header>
+    <div id="maintAnomaliesList" class="anomaly-list">
+      {% if an['items'] %}
+        {% for item in an['items'] %}
+          <article class="anomaly-item anomaly-sev-{{ item.severity }}">
+            <div class="anomaly-head">
+              <span><strong>{{ item.title }}</strong></span>
+              <span class="badge badge-neutral">{{ item.classification }}</span>
+            </div>
+            <p class="anomaly-detail">{{ item.detail }} <span class="mono muted">({{ item.date }})</span></p>
+            <p class="anomaly-why"><strong>Why inspect:</strong> {{ item.why_inspect }}</p>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No unusual statistical trends flagged in available records.</p>
+      {% endif %}
+    </div>
+    {% if an.unavailable_signals %}
+      <div class="unavailable-box">
+        <strong>Unavailable Signals (never invented):</strong>
+        <span>{{ an.unavailable_signals | join(' · ') }}</span>
+      </div>
+    {% endif %}
+  </section>
+</section>
+
+<!-- Charts Row -->
+<section class="grid-two-wide">
+  {{ chart_card(
+    title='Component Health Index',
+    subtitle='Sample condition score (0–100) across Ather 450X wear items',
+    chart_id='maintenanceHealthChart',
+    height='300px'
+  ) }}
+  {{ chart_card(
+    title='Remaining Distance to Service',
+    subtitle='Estimated km remaining before next inspection (demo)',
+    chart_id='maintenanceDueChart',
+    height='300px'
+  ) }}
+</section>
+
+<!-- Service History + Manual Entry Form -->
+<section class="grid-two-wide">
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Maintenance History</h2>
+        <p class="card-subtitle">Actual manual entries & labeled DEMO service logs stored in SQLite</p>
+      </div>
+      {{ demo_badge('SQLITE RECORDS') }}
+    </header>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date / Odo</th>
+            <th>Service Type</th>
+            <th>Parts Replaced</th>
+            <th>Next Due</th>
+            <th>Source</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="serviceRecordsBody">
+          {% for rec in records %}
+            <tr data-record-id="{{ rec.id }}">
+              <td class="mono">
+                {{ rec.service_date }}
+                <div class="muted">{{ rec.odometer_km }} km</div>
+              </td>
+              <td>
+                <strong>{{ rec.service_type }}</strong>
+                {% if rec.notes %}<div class="muted" style="font-size:0.76rem;">{{ rec.notes }}</div>{% endif %}
+              </td>
+              <td style="font-size:0.82rem;">{{ rec.parts_replaced or '—' }}</td>
+              <td class="mono">{{ rec.next_service_date or '—' }}</td>
+              <td>
+                <span class="badge {{ 'badge-cyan' if rec.data_source == 'manual' else 'badge-demo' }}">
+                  {{ 'MANUAL' if rec.data_source == 'manual' else 'DEMO' }}
+                </span>
+              </td>
+              <td>
+                <button type="button" class="btn btn-ghost btn-sm delete-record-btn" data-id="{{ rec.id }}" title="Delete record">Delete</button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Log Manual Service Record</h2>
+        <p class="card-subtitle">Record real service visits to drive reminders and AI reports</p>
+      </div>
+    </header>
+    <form id="serviceRecordForm" class="form-stack" novalidate>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="svcDate">Service Date *</label>
+          <input type="date" id="svcDate" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="svcOdo">Distance at Service (km) *</label>
+          <input type="number" id="svcOdo" class="form-input" min="0" max="300000" step="0.1" placeholder="e.g. 7200" required>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="svcType">Service Type *</label>
+          <select id="svcType" class="form-select">
+            {% for st in bundle.service_types %}
+              <option value="{{ st }}">{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="svcNextDate">Next Recommended Date</label>
+          <input type="date" id="svcNextDate" class="form-input">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="svcParts">Parts Replaced</label>
+          <input type="text" id="svcParts" class="form-input" maxlength="300" placeholder="e.g. Front brake pads, fluid">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="svcCost">Cost (₹, optional)</label>
+          <input type="number" id="svcCost" class="form-input" min="0" max="200000" step="1" placeholder="e.g. 1200">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="svcCenter">Service Center (optional)</label>
+        <input type="text" id="svcCenter" class="form-input" maxlength="120" placeholder="e.g. Ather Space — Indiranagar">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="svcNotes">Maintenance Notes</label>
+        <textarea id="svcNotes" class="form-input" rows="2" maxlength="1000" placeholder="Inspection remarks, tyre PSI, belt tension…"></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="saveServiceBtn">Save Service Record</button>
+    </form>
+  </section>
+</section>
+
+<!-- Subsystem Checklist + Activity Timeline -->
+<section class="grid-two-wide">
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Subsystem Inspection Checklist</h2>
+        <p class="card-subtitle">Filter by priority and mark items noted in SQLite</p>
+      </div>
+      <div class="filter-group" role="group" aria-label="Filter maintenance items">
+        <button type="button" class="filter-pill active" data-filter="all">All</button>
+        <button type="button" class="filter-pill" data-filter="high">High</button>
+        <button type="button" class="filter-pill" data-filter="medium">Medium</button>
+        <button type="button" class="filter-pill" data-filter="low">Low</button>
+      </div>
+    </header>
+    <div class="table-wrap">
+      <table class="data-table" id="maintenanceTable">
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Health</th>
+            <th>Status</th>
+            <th>Due</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr data-severity="{{ item.severity }}" data-item-id="{{ item.id }}" class="{% if item.acknowledged %}row-ack{% endif %}">
+              <td>
+                <strong>{{ item.component }}</strong>
+                <div class="muted" style="font-size:0.75rem;">{{ item.category }}</div>
+              </td>
+              <td>
+                <div class="score-bar-wrap">
+                  <div class="score-bar"><span class="score-bar-fill score-{{ item.severity }}" style="width: {{ item.health_score }}%;"></span></div>
+                  <span class="mono">{{ item.health_score }}</span>
+                </div>
+              </td>
+              <td>
+                <span class="badge badge-{{ 'danger' if item.severity == 'high' else ('amber' if item.severity == 'medium' else 'teal') }}">{{ item.status }}</span>
+              </td>
+              <td class="mono">{{ item.due_in_km }} km</td>
+              <td>
+                <button type="button" class="btn btn-sm {{ 'btn-ghost' if item.acknowledged else 'btn-secondary' }} ack-toggle-btn" data-id="{{ item.id }}" data-ack="{{ 'true' if item.acknowledged else 'false' }}">
+                  {{ 'Acknowledged' if item.acknowledged else 'Mark Noted' }}
+                </button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Maintenance Activity Timeline</h2>
+        <p class="card-subtitle">Chronological view of service logs, anomalies, and noted checks</p>
+      </div>
+    </header>
+    <ol class="timeline-list" id="activityTimeline">
+      {% for ev in timeline %}
+        <li class="timeline-item tone-{{ ev.tone }}">
+          <div class="timeline-dot"></div>
+          <div class="timeline-body">
+            <div class="timeline-head">
+              <span class="mono muted">{{ ev.date }}</span>
+              <span class="badge badge-{{ ev.tone if ev.tone in ('teal', 'cyan', 'amber', 'danger') else 'neutral' }}">{{ ev.badge }}</span>
+            </div>
+            <strong>{{ ev.title }}</strong>
+            <p>{{ ev.description }}</p>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+</section>
+
+<!-- AI Monthly Maintenance Report -->
+<section class="card">
+  <header class="card-header">
+    <div>
+      <h2 class="card-title">AI Monthly Maintenance Report</h2>
+      <p class="card-subtitle" id="maintReportMeta">
+        Engine: {{ initial_report.engine }} · Generated {{ initial_report.generated_at }}
+        {% if bundle.gemini_configured %} · Gemini API Ready{% else %} · Set GEMINI_API_KEY in .env for AI narrative{% endif %}
+      </p>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary btn-sm" id="genAiReportBtn">
+        {{ 'Generate with Gemini AI' if bundle.gemini_configured else 'Generate Report' }}
+      </button>
+      <a class="btn btn-secondary btn-sm" href="/api/maintenance/report?ai=false&format=md">Download Markdown</a>
+    </div>
+  </header>
+  <div id="maintReportWarning" class="assistant-setup-banner" style="border-radius:8px;margin-bottom:0.75rem;" {% if not initial_report.warning %}hidden{% endif %}>
+    {{ initial_report.warning or '' }}
+  </div>
+  <pre class="report-preview" id="maintReportPreview">{{ initial_report.markdown }}</pre>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.SMARTRIDE_MAINTENANCE_ITEMS = {{ items | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/maintenance.js') }}" defer></script>
+{% endblock %}

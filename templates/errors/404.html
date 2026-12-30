@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card error-card">
+  <div class="error-code">404</div>
+  <h1>Route Not Found</h1>
+  <p>The requested Ather SmartRide view could not be located. Use the navigation sidebar or return to the Dashboard.</p>
+  <div class="btn-row">
+    <a href="{{ url_for('pages.dashboard') }}" class="btn btn-primary">Return to Dashboard</a>
+    <a href="{{ url_for('pages.assistant') }}" class="btn btn-ghost">Open Assistant</a>
+  </div>
+</section>
+{% endblock %}

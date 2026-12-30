@@ -1,0 +1,58 @@
+/* Ather SmartRide Design Tokens — Editorial Monochrome System */
+:root {
+  /* Deep Black & Charcoal Surfaces */
+  --bg-canvas: #080808;
+  --bg-sidebar: #0a0a0a;
+  --bg-surface: #0f0f0f;
+  --bg-surface-2: #151515;
+  --bg-surface-hover: #1c1c1c;
+  --bg-input: #0a0a0a;
+
+  /* Hairline Borders */
+  --border-subtle: rgba(255, 255, 255, 0.10);
+  --border-medium: rgba(255, 255, 255, 0.18);
+  --border-strong: rgba(255, 255, 255, 0.36);
+  --border-focus: #f5f5f5;
+
+  /* Monochrome Typography Ink */
+  --text-primary: #f5f5f5;
+  --text-secondary: #a3a3a3;
+  --text-muted: #6e6e6e;
+  --ink-inverse: #080808;
+
+  /* Limited Accent Palette (mostly monochrome + restrained semantic cues) */
+  --cyan: #f5f5f5;
+  --cyan-soft: rgba(255, 255, 255, 0.08);
+  --teal: #d4d4d4;
+  --teal-soft: rgba(255, 255, 255, 0.06);
+  --sky: #a3a3a3;
+  --sky-soft: rgba(255, 255, 255, 0.05);
+  --amber: #d4a74a;
+  --amber-soft: rgba(212, 167, 74, 0.10);
+  --danger: #d96b75;
+  --danger-soft: rgba(217, 107, 117, 0.10);
+
+  /* Minimal Surfaces (no colourful gradients) */
+  --grad-accent: #f5f5f5;
+  --grad-hero: #0c0c0c;
+
+  /* Typography */
+  --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout */
+  --sidebar-width: 264px;
+  --topbar-height: 62px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 4px;
+  --radius-pill: 999px;
+
+  /* Flat Minimal Elevation */
+  --shadow-card: none;
+  --shadow-glow: none;
+
+  /* Transitions */
+  --ease: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}

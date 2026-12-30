@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header, demo_badge %}
+
+{% block content %}
+{{ page_header(
+  'Profile & Preferences · Phase 1',
+  'Settings',
+  'Configure your local Ather 450X (4th Gen) demo profile, display units, and SQLite sample dataset. Changes persist locally and affect dashboard previews.'
+) }}
+
+<div class="grid-two-wide">
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Scooter Demo Profile</h2>
+        <p class="card-subtitle">Stored in local SQLite table <code>scooter_profile</code></p>
+      </div>
+      {{ demo_badge('LOCAL CONFIG') }}
+    </header>
+
+    <form id="settingsForm" class="form-stack" novalidate>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="nickname">Scooter Nickname</label>
+          <input type="text" id="nickname" name="nickname" class="form-input" maxlength="60" value="{{ profile.nickname }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="city">City Context</label>
+          <input type="text" id="city" name="city" class="form-input" maxlength="60" value="{{ profile.city }}">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="batteryVariant">Battery Pack Variant</label>
+          <select id="batteryVariant" name="battery_variant_kwh" class="form-select">
+            <option value="2.9" {% if profile.battery_variant_kwh == 2.9 %}selected{% endif %}>2.9 kWh (Ather 450X · 4th Gen)</option>
+            <option value="3.7" {% if profile.battery_variant_kwh != 2.9 %}selected{% endif %}>3.7 kWh (Ather 450X Long Range · 4th Gen)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="preferredMode">Default Riding Mode</label>
+          <select id="preferredMode" name="preferred_mode" class="form-select">
+            {% for key, spec in ride_modes.items() %}
+              <option value="{{ key }}" {% if profile.preferred_mode == key %}selected{% endif %}>{{ spec.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="odometerKm">Sample Odometer (km)</label>
+          <input type="number" id="odometerKm" name="odometer_km" class="form-input" min="0" max="250000" step="0.1" value="{{ profile.odometer_km }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="riderWeightKg">Default Rider Weight (kg)</label>
+          <input type="number" id="riderWeightKg" name="rider_weight_kg" class="form-input" min="30" max="200" step="1" value="{{ '%.0f'|format(profile.rider_weight_kg) }}" required>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="preferredUnit">Distance Unit</label>
+          <select id="preferredUnit" name="preferred_unit" class="form-select">
+            <option value="km" {% if profile.preferred_unit == 'km' %}selected{% endif %}>Kilometers (km)</option>
+            <option value="mi" {% if profile.preferred_unit == 'mi' %}selected{% endif %}>Miles (mi)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="tempUnit">Temperature Unit</label>
+          <select id="tempUnit" name="temp_unit" class="form-select">
+            <option value="C" {% if profile.temp_unit == 'C' %}selected{% endif %}>Celsius (°C)</option>
+            <option value="F" {% if profile.temp_unit == 'F' %}selected{% endif %}>Fahrenheit (°F)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row form-actions">
+        <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Preferences</button>
+        <span class="muted form-status" id="settingsStatus"></span>
+      </div>
+    </form>
+  </section>
+
+  <div class="stack-col">
+    <section class="card">
+      <header class="card-header">
+        <div>
+          <h2 class="card-title">Connection & Data Transparency</h2>
+          <p class="card-subtitle">Explicit Phase 1 status disclosure</p>
+        </div>
+        <span class="badge badge-danger">Offline</span>
+      </header>
+      <dl class="context-list">
+        <div><dt>Ather Cloud Link</dt><dd>Not Connected</dd></div>
+        <div><dt>Scooter Telemetry</dt><dd>Simulated DEMO DATA</dd></div>
+        <div><dt>Database Engine</dt><dd>Local SQLite (<code>instance/smartride.db</code>)</dd></div>
+        <div><dt>AI / ML Phase</dt><dd>Phase 1 (Rule-based previews only)</dd></div>
+        <div><dt>Platform Build</dt><dd>v{{ app_version }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card danger-zone-card">
+      <header class="card-header">
+        <div>
+          <h2 class="card-title">Reset Demo Database</h2>
+          <p class="card-subtitle">Restore all sample logs, maintenance alerts, assistant messages, and profile fields to initial Phase 1 defaults.</p>
+        </div>
+      </header>
+      <button type="button" class="btn btn-danger" id="resetDemoBtn">Reset Demo Data</button>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings.js') }}" defer></script>
+{% endblock %}

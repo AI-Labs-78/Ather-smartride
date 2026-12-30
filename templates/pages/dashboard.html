@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import demo_badge, status_pill, kpi_card, chart_card %}
+
+{% block content %}
+{% set p = summary.profile %}
+{% set m = summary.metrics %}
+{% set temp_unit = p.get('temp_unit', 'C') %}
+{% set dist_unit = p.get('preferred_unit', 'km') %}
+{% set dist_factor = 0.621371 if dist_unit == 'mi' else 1.0 %}
+
+<!-- Editorial Landing Hero -->
+<section class="card hero-card">
+  <div class="hero-content">
+    <div class="hero-eyebrow-row">
+      <span class="eyebrow">{{ p.model_name }} · {{ p.battery_variant_kwh }} kWh</span>
+      {{ demo_badge('DEMO DATA') }}
+      <span class="offline-chip">Not connected to Ather servers</span>
+    </div>
+    <span class="hero-brand-kicker">ATHER SMARTRIDE</span>
+    <h1 class="hero-title">INTELLIGENCE<br>FOR EVERY<br>RIDE.</h1>
+    <p class="hero-subtitle">
+      Minimalist electric vehicle intelligence built for the <strong>{{ p.model_name }}</strong>.
+      Battery analytics, machine-learning range estimation, predictive maintenance, and conversational diagnostics — unified on local SQLite data.
+    </p>
+    <div class="hero-actions">
+      <a href="{{ url_for('pages.range_predictor') }}" class="btn btn-primary">Launch Range Predictor</a>
+      <a href="{{ url_for('pages.assistant') }}" class="btn btn-secondary">AI Assistant</a>
+      <a href="{{ url_for('pages.battery') }}" class="btn btn-ghost">Battery Intelligence</a>
+    </div>
+  </div>
+
+  <aside class="hero-profile-panel" aria-label="Scooter profile summary">
+    <div class="profile-panel-head">
+      <span class="profile-tag">Vehicle Profile</span>
+      <span class="status-pill-inline">
+        <span class="status-dot offline"></span> Demo Unit
+      </span>
+    </div>
+    <div class="scooter-center-readout">
+      <span class="readout-label">Sample State of Charge</span>
+      <span class="readout-big">{{ '%.0f'|format(m.soc_pct or 0) }}%</span>
+      <span class="readout-sub">{{ p.battery_variant_kwh }} kWh Pack · {{ p.preferred_mode }} Mode</span>
+    </div>
+    <dl class="profile-specs-grid">
+      <div>
+        <dt>Model</dt>
+        <dd>{{ p.model_name }}</dd>
+      </div>
+      <div>
+        <dt>Odometer (Demo)</dt>
+        <dd class="mono">{{ '%.1f'|format(p.odometer_km * dist_factor) }} {{ dist_unit }}</dd>
+      </div>
+      <div>
+        <dt>Peak Output</dt>
+        <dd class="mono">{{ p.motor_peak_kw }} kW · {{ '%.0f'|format(p.peak_torque_nm) }} Nm</dd>
+      </div>
+      <div>
+        <dt>City Context</dt>
+        <dd>{{ p.city }}</dd>
+      </div>
+    </dl>
+  </aside>
+</section>
+
+<!-- Oversized Monochrome KPI Band -->
+<section class="kpi-grid" aria-label="Key scooter metrics">
+  {{ kpi_card(
+    title='Battery Health Estimate',
+    value='%.1f'|format(m.soh_pct) if m.soh_pct is not none else 'N/A',
+    unit='%' if m.soh_pct is not none else '',
+    subtitle='Estimated SoH · ' ~ p.battery_variant_kwh ~ ' kWh',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="7" width="18" height="10"/><path d="M22 10v4"/><path d="M6 12h8"/></svg>',
+    tone='teal'
+  ) }}
+
+  {{ kpi_card(
+    title='Predicted Riding Range',
+    value='%.0f'|format(m.predicted_range_km * dist_factor),
+    unit=dist_unit,
+    subtitle='At ' ~ ('%.0f'|format(m.soc_pct or 0)) ~ '% SoC · ' ~ p.preferred_mode,
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></svg>',
+    tone='cyan'
+  ) }}
+
+  {% if m.battery_temp_available %}
+    {% set display_temp = (m.battery_temp_c * 9 / 5 + 32) if temp_unit == 'F' else m.battery_temp_c %}
+    {{ kpi_card(
+      title='Battery Temperature',
+      value='%.1f'|format(display_temp),
+      unit='°' ~ temp_unit,
+      subtitle='Sample reading · Normal band',
+      icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>',
+      tone='sky'
+    ) }}
+  {% else %}
+    {{ kpi_card(
+      title='Battery Temperature',
+      value='Unavailable',
+      unit='',
+      subtitle='No reading present',
+      icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>',
+      tone='neutral',
+      badge_text='NO SENSOR DATA'
+    ) }}
+  {% endif %}
+
+  {{ kpi_card(
+    title='Vehicle Health',
+    value=m.maintenance_label,
+    unit='',
+    subtitle='Score ' ~ m.maintenance_score ~ '/100 · ' ~ m.open_maintenance_alerts ~ ' watch item(s)',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    tone='amber' if m.maintenance_status == 'warning' else 'teal'
+  ) }}
+</section>
+
+<!-- Monochrome Telemetry Charts -->
+<section class="grid-two-wide">
+  {{ chart_card(
+    title='Range & Energy Efficiency (14 Days)',
+    subtitle='Daily predicted range alongside Wh/km energy draw',
+    chart_id='dashboardRangeChart',
+    height='310px'
+  ) }}
+  {{ chart_card(
+    title='Battery SoH & Temperature Trend',
+    subtitle='Sample pack thermal curve and estimated health stability',
+    chart_id='dashboardBatteryChart',
+    height='310px'
+  ) }}
+</section>
+
+<!-- Lower Grid: Editorial Insights + Mode Mix + Snapshot -->
+<section class="grid-two-wide">
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Recent Insights</h2>
+        <p class="card-subtitle">Deterministic summaries generated from local demo telemetry</p>
+      </div>
+      {{ demo_badge('DEMO INSIGHTS') }}
+    </header>
+    <div class="insight-list">
+      {% for insight in summary.insights %}
+        <article class="insight-item insight-{{ insight.severity }}">
+          <span class="insight-num">{{ '%02d'|format(loop.index) }}</span>
+          <div>
+            <div class="insight-top">
+              <span class="insight-category">{{ insight.category }}</span>
+              <span class="insight-time">{{ insight.created_at }}</span>
+            </div>
+            <h3 class="insight-title">{{ insight.title }}</h3>
+            <p class="insight-summary">{{ insight.summary }}</p>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="stack-col">
+    {{ chart_card(
+      title='Ride Mode Distribution',
+      subtitle='Share of dominant riding modes in the 14-day sample log',
+      chart_id='dashboardModeChart',
+      height='245px'
+    ) }}
+
+    <section class="card compact-stats-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">14-Day Snapshot</h2>
+          <p class="card-subtitle">Aggregated from local SQLite telemetry_logs</p>
+        </div>
+        {{ demo_badge('DEMO DATA') }}
+      </div>
+      <div class="mini-stat-grid">
+        <div class="mini-stat">
+          <span class="mini-stat-label">Distance Logged</span>
+          <strong class="mini-stat-val">{{ '%.1f'|format(m.distance_14d_km * dist_factor) }} {{ dist_unit }}</strong>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-label">Avg Efficiency</span>
+          <strong class="mini-stat-val">{{ m.avg_efficiency_wh_km }} Wh/km</strong>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-label">Avg Regen Share</span>
+          <strong class="mini-stat-val">{{ m.avg_regen_pct }}%</strong>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-label">ML Range Model</span>
+          <strong class="mini-stat-val" style="font-size:0.95rem;">{{ ml_status.best_model_name.replace(' Regressor', '') }}</strong>
+        </div>
+      </div>
+      <div style="margin-top:0.9rem;display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+        <span class="muted" style="font-size:0.74rem;font-family:var(--font-mono);">Model saved via <code>joblib</code></span>
+        <a href="{{ url_for('pages.range_predictor') }}" class="btn btn-secondary btn-sm">Open Range Predictor →</a>
+      </div>
+    </section>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.SMARTRIDE_DASHBOARD_DATA = {{ summary | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endblock %}

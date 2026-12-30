@@ -1,0 +1,57 @@
+{# Reusable UI macros for Ather SmartRide (Phase 1) #}
+
+{% macro demo_badge(label='DEMO DATA') %}
+<span class="badge badge-demo" title="Simulated sample value — not a live reading from Ather servers">
+  <span class="badge-dot"></span>{{ label }}
+</span>
+{% endmacro %}
+
+{% macro status_pill(label, tone='neutral') %}
+<span class="badge badge-{{ tone }}">{{ label }}</span>
+{% endmacro %}
+
+{% macro kpi_card(title, value, unit='', subtitle='', icon='', tone='cyan', badge_text='DEMO DATA', value_id='') %}
+<article class="card kpi-card kpi-{{ tone }}">
+  <div class="kpi-top">
+    <span class="kpi-title">{{ title }}</span>
+    <span class="kpi-icon" aria-hidden="true">{{ icon|safe }}</span>
+  </div>
+  <div class="kpi-value-row">
+    <strong class="kpi-value"{% if value_id %} id="{{ value_id }}"{% endif %}>{{ value }}</strong>
+    {% if unit %}<span class="kpi-unit">{{ unit }}</span>{% endif %}
+  </div>
+  <div class="kpi-footer">
+    <span class="kpi-subtitle">{{ subtitle }}</span>
+    {{ demo_badge(badge_text) }}
+  </div>
+</article>
+{% endmacro %}
+
+{% macro chart_card(title, subtitle, chart_id, height='300px', badge_text='DEMO DATA') %}
+<section class="card chart-card">
+  <header class="card-header">
+    <div>
+      <h2 class="card-title">{{ title }}</h2>
+      <p class="card-subtitle">{{ subtitle }}</p>
+    </div>
+    {{ demo_badge(badge_text) }}
+  </header>
+  <div class="chart-stage" id="{{ chart_id }}" style="min-height: {{ height }};">
+    <div class="chart-loading">Loading chart…</div>
+  </div>
+</section>
+{% endmacro %}
+
+{% macro page_header(eyebrow, title, subtitle) %}
+<div class="page-intro">
+  <div>
+    <span class="eyebrow">{{ eyebrow }}</span>
+    <h1 class="page-heading">{{ title }}</h1>
+    <p class="page-subtitle">{{ subtitle }}</p>
+  </div>
+  <div class="page-intro-meta">
+    {{ demo_badge('DEMO DATA') }}
+    <span class="offline-chip">Not connected to Ather servers</span>
+  </div>
+</div>
+{% endmacro %}

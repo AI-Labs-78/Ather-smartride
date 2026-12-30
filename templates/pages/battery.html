@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header, demo_badge, kpi_card, chart_card %}
+
+{% block content %}
+{% set s = analytics.summary %}
+{% set h = analytics.health_estimate %}
+{% set ch = analytics.charging_habits %}
+{% set an = analytics.anomalies %}
+{% set temp_unit = profile.get('temp_unit', 'C') %}
+
+<div class="page-intro">
+  <div>
+    <span class="eyebrow">Pandas · NumPy · scikit-learn · Phase 3</span>
+    <h1 class="page-heading">Battery Intelligence</h1>
+    <p class="page-subtitle">
+      Historical battery percentage, charging session analysis, energy consumption trends, anomaly detection,
+      health estimation with uncertainty, and CSV data management for <strong>{{ profile.model_name }}</strong>
+      ({{ profile.battery_variant_kwh }} kWh pack).
+    </p>
+  </div>
+  <div class="battery-toolbar">
+    <div class="filter-group" id="windowFilterGroup" role="group" aria-label="Time window filter">
+      <button type="button" class="filter-pill" data-window="7d">7 Days</button>
+      <button type="button" class="filter-pill" data-window="14d">14 Days</button>
+      <button type="button" class="filter-pill" data-window="30d">30 Days</button>
+      <button type="button" class="filter-pill active" data-window="all">All</button>
+    </div>
+    {% if s.has_imported_data %}
+      <span class="badge badge-cyan" id="datasetProvenanceBadge">Mixed: Demo + CSV</span>
+    {% else %}
+      {{ demo_badge('SAMPLE DEMO DATA') }}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Explicit Scientific & Honesty Banner -->
+<section class="battery-honesty-strip" role="note">
+  <strong>Analytical Safeguards:</strong>
+  Current battery percentage (<strong>SoC %</strong>) does <em>not</em> equal battery health (<strong>SoH %</strong>).
+  Individual cell-level health cannot be measured without live cell-level BMS telemetry.
+  Missing temperature/voltage readings stay blank (<code>null</code>) and are never fabricated.
+</section>
+
+<!-- Primary KPI Cards -->
+<section class="kpi-grid">
+  {{ kpi_card(
+    title='Estimated Battery Health (SoH)',
+    value=(h.estimated_soh_pct ~ ' ± ' ~ h.uncertainty_pct) if h.status == 'estimated' else 'Insufficient Data',
+    unit='%' if h.status == 'estimated' else '',
+    subtitle=h.confidence_label if h.status == 'estimated' else 'Need more valid historical logs',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><path d="M6 12h8"/></svg>',
+    tone='teal' if h.status == 'estimated' else 'neutral',
+    badge_text='ESTIMATE',
+    value_id='kpiHealthEst'
+  ) }}
+
+  {{ kpi_card(
+    title='Latest Battery Percentage (SoC)',
+    value=('%.0f'|format(s.latest_soc_pct)) if s.latest_soc_pct is not none else 'N/A',
+    unit='%' if s.latest_soc_pct is not none else '',
+    subtitle='Separate from SoH · ' ~ s.records_count ~ ' record(s) in view',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>',
+    tone='cyan',
+    badge_text='DEMO / CSV',
+    value_id='kpiLatestSoc'
+  ) }}
+
+  {% if s.avg_temp_c is not none %}
+    {% set t_disp = (s.avg_temp_c * 9 / 5 + 32) if temp_unit == 'F' else s.avg_temp_c %}
+    {{ kpi_card(
+      title='Avg Recorded Temp',
+      value='%.1f'|format(t_disp),
+      unit='°' ~ temp_unit,
+      subtitle=s.temp_readings_present ~ ' recorded · ' ~ s.temp_readings_missing ~ ' missing',
+      icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>',
+      tone='sky',
+      badge_text='RECORDED',
+      value_id='kpiAvgTemp'
+    ) }}
+  {% else %}
+    {{ kpi_card(
+      title='Avg Recorded Temp',
+      value='Unavailable',
+      unit='',
+      subtitle='0 recorded · ' ~ s.temp_readings_missing ~ ' missing',
+      icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>',
+      tone='neutral',
+      badge_text='NO TEMP DATA',
+      value_id='kpiAvgTemp'
+    ) }}
+  {% endif %}
+
+  {{ kpi_card(
+    title='Avg Energy Consumption',
+    value=('%.1f'|format(s.avg_efficiency_wh_km)) if s.avg_efficiency_wh_km is not none else 'N/A',
+    unit='Wh/km' if s.avg_efficiency_wh_km is not none else '',
+    subtitle=s.total_energy_consumed_kwh ~ ' kWh est. total in window',
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+    tone='amber' if an.count > 0 else 'teal',
+    badge_text='COMPUTED',
+    value_id='kpiAvgEff'
+  ) }}
+</section>
+
+<!-- Health Estimation Methodology Card -->
+<section class="card health-method-card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Battery Health Estimation & Uncertainty</h2>
+      <p class="card-subtitle" id="healthMethodSubtitle">Method: {{ h.method_used }}</p>
+    </div>
+    <span class="badge {{ 'badge-teal' if h.status == 'estimated' else 'badge-neutral' }}" id="healthStatusBadge">
+      {{ 'Estimate Available' if h.status == 'estimated' else 'Insufficient Data' }}
+    </span>
+  </div>
+  <div class="health-grid" id="healthDetailsGrid">
+    <div class="health-metric">
+      <span class="mini-stat-label">Estimated SoH Band</span>
+      <strong class="mini-stat-val mono" id="healthBandText">
+        {% if h.status == 'estimated' %}
+          {{ h.range_low_pct }}% – {{ h.range_high_pct }}%
+        {% else %}
+          Not enough data
+        {% endif %}
+      </strong>
+    </div>
+    <div class="health-metric">
+      <span class="mini-stat-label">30-Day Degradation Slope</span>
+      <strong class="mini-stat-val mono" id="healthSlopeText">
+        {% if h.degradation_slope_per_30d_pct is not none %}
+          {{ '%+.2f'|format(h.degradation_slope_per_30d_pct) }}% / 30d
+        {% else %}
+          Unavailable
+        {% endif %}
+      </strong>
+    </div>
+    <div class="health-metric">
+      <span class="mini-stat-label">Implied Capacity (Proxy)</span>
+      <strong class="mini-stat-val mono" id="healthCapText">
+        {% if h.implied_capacity_kwh is not none %}
+          {{ h.implied_capacity_kwh }} / {{ h.nominal_capacity_kwh }} kWh
+        {% else %}
+          Insufficient sessions
+        {% endif %}
+      </strong>
+    </div>
+    <div class="health-metric">
+      <span class="mini-stat-label">Sample Coverage</span>
+      <strong class="mini-stat-val mono" id="healthSamplesText">
+        {{ h.soh_sample_count }} SoH · {{ h.capacity_sample_count }} Chg
+      </strong>
+    </div>
+  </div>
+  <p class="health-pattern" id="healthPatternText"><strong>Pattern:</strong> {{ h.degradation_pattern }}</p>
+  <ul class="method-notes">
+    {% for note in h.methodology %}
+      <li>{{ note }}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<!-- 5 Interactive Visualisations -->
+<section class="grid-two-wide">
+  {{ chart_card(
+    title='Battery Percentage (SoC %) Over Time',
+    subtitle='Recorded end-of-day/sample battery percentage (distinct from SoH %)',
+    chart_id='batterySocChart',
+    height='300px',
+    badge_text='SOС HISTORY'
+  ) }}
+  {{ chart_card(
+    title='Energy Consumption & Anomaly Detection',
+    subtitle='Wh/km draw, 3-day rolling average, and scikit-learn / z-score anomaly markers',
+    chart_id='batteryEnergyChart',
+    height='300px',
+    badge_text='ML ANALYTICS'
+  ) }}
+</section>
+
+<section class="grid-two-wide">
+  {{ chart_card(
+    title='Battery Temperature Trend (Actual / Non-Null Only)',
+    subtitle='Missing temperatures show as gaps — never interpolated or fabricated',
+    chart_id='batteryThermalChart',
+    height='300px',
+    badge_text='GAPS PRESERVED'
+  ) }}
+  {{ chart_card(
+    title='Charging Patterns (Duration vs. Energy Added)',
+    subtitle='AC Slow vs. DC Fast session energy & duration comparison',
+    chart_id='batteryChargingChart',
+    height='300px',
+    badge_text='CHARGING'
+  ) }}
+</section>
+
+<section class="grid-two-wide">
+  {{ chart_card(
+    title='Historical Comparison (Last 7 vs. Prior 7 Logged Days)',
+    subtitle='Side-by-side comparison of distance, efficiency, SoC, and temperature',
+    chart_id='batteryComparisonChart',
+    height='285px',
+    badge_text='COMPARISON'
+  ) }}
+
+  <section class="card">
+    <header class="card-header">
+      <div>
+        <h2 class="card-title">Unusual Readings & Charging Habit Insights</h2>
+        <p class="card-subtitle" id="anomalyMethodLabel">Detection: {{ an.method }}</p>
+      </div>
+      <span class="badge {{ 'badge-amber' if an.count > 0 else 'badge-teal' }}" id="anomalyCountBadge">
+        {{ an.count }} Flagged
+      </span>
+    </header>
+
+    <div class="insights-split">
+      <div>
+        <h3 class="sub-heading">Flagged Unusual Readings</h3>
+        <div id="anomalyList" class="anomaly-list">
+          {% if an['items'] %}
+            {% for item in an['items'] %}
+              <div class="anomaly-item">
+                <div class="anomaly-head">
+                  <span class="mono">{{ item.recorded_date }}</span>
+                  <span class="badge {{ 'badge-cyan' if item.data_source == 'imported_csv' else 'badge-demo' }}">
+                    {{ 'CSV' if item.data_source == 'imported_csv' else 'DEMO' }}
+                  </span>
+                </div>
+                <p>{{ item.reason }}</p>
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="muted">No unusual readings detected in this window.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div>
+        <h3 class="sub-heading">Charging Habit Recommendations</h3>
+        <ul id="habitRecList" class="habit-list">
+          {% for rec in ch.recommendations %}
+            <li>{{ rec }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </section>
+</section>
+
+<!-- Weekly / Monthly Battery Report -->
+<section class="card">
+  <header class="card-header">
+    <div>
+      <h2 class="card-title">Battery Performance Reports</h2>
+      <p class="card-subtitle">Automated weekly and monthly summaries grounded in SQLite records</p>
+    </div>
+    <div class="btn-row">
+      <div class="filter-group" role="group" aria-label="Report period">
+        <button type="button" class="filter-pill active" data-report-period="weekly">Weekly</button>
+        <button type="button" class="filter-pill" data-report-period="monthly">Monthly</button>
+      </div>
+      <a id="downloadReportBtn" class="btn btn-secondary btn-sm" href="/api/battery/report?period=weekly&format=md">
+        Download Markdown
+      </a>
+    </div>
+  </header>
+  <pre class="report-preview" id="reportMarkdownPreview">{{ weekly_report.markdown }}</pre>
+</section>
+
+<!-- CSV Data Management -->
+<section class="card">
+  <header class="card-header">
+    <div>
+      <h2 class="card-title">CSV Data Import & Management</h2>
+      <p class="card-subtitle">Upload UTF-8 CSV datasets with validation and missing-value preservation into SQLite</p>
+    </div>
+    <div class="btn-row">
+      <a href="/api/battery/sample-csv/telemetry" class="btn btn-ghost btn-sm">Sample Telemetry CSV</a>
+      <a href="/api/battery/sample-csv/charging" class="btn btn-ghost btn-sm">Sample Charging CSV</a>
+      <button type="button" class="btn btn-danger btn-sm" id="clearImportedBtn">Clear Imported CSVs</button>
+    </div>
+  </header>
+
+  <div class="grid-two-equal">
+    <form id="telemetryUploadForm" class="upload-box">
+      <h3>Import Telemetry Logs CSV</h3>
+      <p class="muted">Required: <code>recorded_date</code>, <code>distance_km</code>, <code>soc_pct</code>, <code>efficiency_wh_km</code>. Optional: <code>battery_temp_c</code>, <code>pack_voltage_v</code>, <code>soh_pct</code>, <code>regen_pct</code>, <code>dominant_mode</code>.</p>
+      <input type="file" id="telemetryFileInput" accept=".csv" class="form-input" required>
+      <button type="submit" class="btn btn-primary btn-sm">Upload Telemetry CSV</button>
+    </form>
+
+    <form id="chargingUploadForm" class="upload-box">
+      <h3>Import Charging Sessions CSV</h3>
+      <p class="muted">Required: <code>session_date</code>, <code>start_soc</code>, <code>end_soc</code>, <code>energy_kwh</code>, <code>duration_min</code>. Optional: <code>start_time</code>, <code>location</code>, <code>charger_type</code>, <code>peak_temp_c</code>.</p>
+      <input type="file" id="chargingFileInput" accept=".csv" class="form-input" required>
+      <button type="submit" class="btn btn-primary btn-sm">Upload Charging CSV</button>
+    </form>
+  </div>
+
+  <div id="importResultBox" class="import-result" hidden></div>
+</section>
+
+<!-- Charging Sessions History Table -->
+<section class="card">
+  <header class="card-header">
+    <div>
+      <h2 class="card-title">Charging Sessions History</h2>
+      <p class="card-subtitle" id="chargingSummaryLine">
+        {{ ch.total_sessions }} session(s) · {{ ch.total_energy_kwh }} kWh added · Avg duration: {{ ch.avg_duration_min if ch.avg_duration_min is not none else 'N/A' }} min
+      </p>
+    </div>
+    {{ demo_badge('PROVENANCE TAGGED') }}
+  </header>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Location</th>
+          <th>Type</th>
+          <th>SoC Window</th>
+          <th>Energy</th>
+          <th>Duration</th>
+          <th>Peak Temp</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody id="chargingTableBody">
+        {% for row in analytics.charging_sessions %}
+          <tr>
+            <td class="mono">{{ row.session_date }} <span class="muted">{{ row.start_time }}</span></td>
+            <td>{{ row.location }}</td>
+            <td><span class="badge {{ 'badge-amber' if row.charger_type == 'DC Fast' else 'badge-teal' }}">{{ row.charger_type }}</span></td>
+            <td class="mono">{{ '%.0f'|format(row.start_soc) }}% → {{ '%.0f'|format(row.end_soc) }}%</td>
+            <td class="mono">{{ '%.2f'|format(row.energy_kwh) }} kWh</td>
+            <td class="mono">{{ row.duration_min }} min</td>
+            <td class="mono">
+              {% if row.peak_temp_c is not none %}
+                {% set pt = (row.peak_temp_c * 9 / 5 + 32) if temp_unit == 'F' else row.peak_temp_c %}
+                <span class="{{ 'text-warn' if row.peak_temp_c >= 36 else 'text-cyan' }}">{{ '%.1f'|format(pt) }} °{{ temp_unit }}</span>
+              {% else %}
+                <span class="muted">Unavailable</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {{ 'badge-cyan' if row.data_source == 'imported_csv' else 'badge-demo' }}">
+                {{ 'CSV' if row.data_source == 'imported_csv' else 'DEMO' }}
+              </span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.SMARTRIDE_BATTERY_ANALYTICS = {{ analytics | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/battery.js') }}" defer></script>
+{% endblock %}

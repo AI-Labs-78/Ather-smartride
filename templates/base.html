@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Ather SmartRide — Phase 1 AI-powered EV intelligence dashboard for the Ather 450X 4th Generation (DEMO DATA).">
+  <title>{% block title %}{{ page_title }} · {{ app_name }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/variables.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/ather-mark.svg') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    {% include 'components/sidebar.html' %}
+
+    <div class="app-main">
+      {% include 'components/topbar.html' %}
+
+      <div class="demo-notice-strip" role="note">
+        <strong>PHASE 1 DEMO ENVIRONMENT:</strong>
+        All telemetry, battery health estimates, range predictions, maintenance scores, and assistant answers are clearly labeled
+        <strong>DEMO DATA</strong>. This app is <strong>not connected to Ather servers</strong> or an actual scooter.
+      </div>
+
+      <main class="page-content" id="mainContent">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="app-footer">
+        <span><strong>{{ app_name }}</strong> — Built for Ather 450X (4th Gen) · {{ app_phase }}</span>
+        <span>SQLite Demo Store · Offline Preview</span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

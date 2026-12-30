@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header, demo_badge %}
+
+{% block content %}
+{% set ctx_profile = assistant_context.scooter_profile_demo %}
+{% set ctx_est = assistant_context.calculated_estimates %}
+{% set ctx_latest = assistant_context.stored_demo_records_latest.latest_log or {} %}
+{% set missing_list = assistant_context.missing_or_unavailable_data %}
+
+{{ page_header(
+  'Conversational Intelligence · Phase 2',
+  'AI Scooter Assistant',
+  'Context-aware assistant for Ather 450X (4th Gen) owners. Powered by the Gemini API when GEMINI_API_KEY is configured, with a grounded Local Demo Analyzer fallback.'
+) }}
+
+<div class="assistant-layout">
+  <section class="card chat-panel" aria-label="AI Scooter Assistant chat">
+    <header class="card-header chat-header">
+      <div class="chat-identity">
+        <div class="chat-avatar" aria-hidden="true">AI</div>
+        <div>
+          <h2 class="card-title">SmartRide Co-Pilot</h2>
+          <p class="card-subtitle" id="assistantEngineSubtitle">
+            {% if assistant_status.gemini_configured %}
+              Gemini API ({{ assistant_status.model }}) · Grounded in local DEMO DATA
+            {% else %}
+              Local Demo Analyzer · Set <code>GEMINI_API_KEY</code> in <code>.env</code> for live Gemini
+            {% endif %}
+          </p>
+        </div>
+      </div>
+      <div class="btn-row">
+        {% if assistant_status.gemini_configured %}
+          <span class="badge badge-teal" id="assistantModeBadge">
+            <span class="badge-dot"></span>Using Gemini ({{ assistant_status.model }})
+          </span>
+        {% else %}
+          <span class="badge badge-demo" id="assistantModeBadge">
+            <span class="badge-dot"></span>Using Local Demo Analyzer
+          </span>
+        {% endif %}
+        <button type="button" class="btn btn-ghost btn-sm" id="clearChatBtn">Clear Chat</button>
+      </div>
+    </header>
+
+    {% if not assistant_status.gemini_configured %}
+      <div class="assistant-setup-banner" role="note">
+        <strong>Gemini API key not detected:</strong>
+        Copy <code>.env.example</code> to <code>.env</code>, set <code>GEMINI_API_KEY</code>, and restart Flask to enable live Gemini responses. Meanwhile, the <strong>Local Demo Analyzer</strong> handles scooter questions using your SQLite DEMO DATA.
+      </div>
+    {% endif %}
+
+    <div class="chat-messages" id="chatMessages" role="log" aria-live="polite">
+      {% for msg in messages %}
+        <div class="chat-bubble-row {{ msg.role }}">
+          <div class="chat-msg-avatar {{ msg.role }}" aria-hidden="true">
+            {{ 'U' if msg.role == 'user' else 'AI' }}
+          </div>
+          <div class="chat-bubble">
+            <div class="chat-content" data-raw-markdown="{{ msg.content | e }}">{{ msg.content }}</div>
+            <div class="chat-meta">
+              <span>{{ msg.source_tag }}</span>
+              {% if msg.created_at %}<span>· {{ msg.created_at }}</span>{% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Typing indicator (hidden until request is in flight) -->
+    <div class="typing-row" id="typingIndicator" hidden aria-live="polite">
+      <div class="chat-msg-avatar assistant" aria-hidden="true">AI</div>
+      <div class="typing-bubble">
+        <span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="typing-label" id="typingLabel">Analyzing scooter context…</span>
+      </div>
+    </div>
+
+    <!-- Inline API Error Banner -->
+    <div class="chat-error-banner" id="chatErrorBanner" hidden role="alert">
+      <div class="chat-error-text">
+        <strong>Assistant Request Error</strong>
+        <p id="chatErrorMessage"></p>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="retryChatBtn">Retry</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="fallbackChatBtn">Use Local Demo Analyzer</button>
+      </div>
+    </div>
+
+    <div class="quick-prompts" aria-label="Suggested questions">
+      <button type="button" class="prompt-chip" data-prompt="Is my battery performance normal?">Is my battery performance normal?</button>
+      <button type="button" class="prompt-chip" data-prompt="How can I improve my riding range?">How can I improve my riding range?</button>
+      <button type="button" class="prompt-chip" data-prompt="What does my battery temperature trend indicate?">Battery temperature trend?</button>
+      <button type="button" class="prompt-chip" data-prompt="When might I need maintenance?">When might I need maintenance?</button>
+      <button type="button" class="prompt-chip" data-prompt="Explain my recent energy consumption.">Explain recent energy use</button>
+      <button type="button" class="prompt-chip" data-prompt="What are the best charging habits for my Ather 450X?">Charging guidance</button>
+    </div>
+
+    <form class="chat-input-bar" id="chatForm" novalidate>
+      <label for="chatInput" class="sr-only">Ask Ather SmartRide Assistant</label>
+      <input
+        type="text"
+        id="chatInput"
+        class="form-input"
+        maxlength="1200"
+        placeholder="Ask about battery health, temp trends, range, charging, or maintenance…"
+        autocomplete="off"
+        required
+      >
+      <button type="submit" class="btn btn-primary" id="chatSendBtn">
+        <span>Send</span>
+      </button>
+    </form>
+  </section>
+
+  <aside class="stack-col">
+    <section class="card">
+      <header class="card-header">
+        <div>
+          <h2 class="card-title">Scooter Context Transparency</h2>
+          <p class="card-subtitle">What the assistant receives on every turn</p>
+        </div>
+        {{ demo_badge('DEMO DATA') }}
+      </header>
+
+      <div class="context-section">
+        <span class="context-group-label label-stored">Stored Demo Records (SQLite)</span>
+        <dl class="context-list">
+          <div><dt>Model</dt><dd>{{ ctx_profile.model }}</dd></div>
+          <div><dt>Pack Variant</dt><dd>{{ ctx_profile.battery_variant_kwh }} kWh</dd></div>
+          <div><dt>Latest SoC / SoH</dt><dd>{{ '%.0f'|format(ctx_latest.soc_pct or 0) }}% / {{ '%.1f'|format(ctx_latest.soh_pct or 0) }}%</dd></div>
+          <div><dt>Latest Temp Sample</dt><dd>{{ ctx_latest.battery_temp_c ~ ' °C' if ctx_latest.battery_temp_c is not none else 'Unavailable' }}</dd></div>
+          <div><dt>Days Logged</dt><dd>{{ assistant_context.stored_demo_records_latest.days_logged }} days</dd></div>
+        </dl>
+      </div>
+
+      <div class="context-section">
+        <span class="context-group-label label-est">Calculated Estimates</span>
+        <dl class="context-list">
+          <div><dt>Est. Range</dt><dd>{{ ctx_est.estimated_predicted_range_km }} km</dd></div>
+          <div><dt>Avg Efficiency</dt><dd>{{ ctx_est.avg_efficiency_wh_km }} Wh/km</dd></div>
+          <div><dt>Avg Regen</dt><dd>{{ ctx_est.avg_regen_pct }}%</dd></div>
+          <div><dt>Temp Trend</dt><dd class="context-wrap">{{ ctx_est.temp_trend }}</dd></div>
+          <div><dt>Maint. Score</dt><dd>{{ ctx_est.maintenance_score_out_of_100 }}/100</dd></div>
+        </dl>
+      </div>
+
+      <div class="context-section">
+        <span class="context-group-label label-missing">Missing / Unavailable</span>
+        <ul class="context-missing-list">
+          {% for item in missing_list %}
+            <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section class="card safety-note-card">
+      <h2 class="card-title">Safety & Responsible Use</h2>
+      <ul class="safety-list">
+        <li>Does <strong>not</strong> invent live scooter readings or claim Ather Cloud connectivity.</li>
+        <li>Does <strong>not</strong> provide definitive battery safety diagnoses — seek an authorized Ather Service Center for swelling, smoke, odor, leaks, or fault alerts.</li>
+        <li>Does <strong>not</strong> generate commands to operate or bypass scooter hardware/BMS.</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.SMARTRIDE_ASSISTANT_STATUS = {{ assistant_status | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>
+{% endblock %}
